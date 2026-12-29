@@ -1,0 +1,32 @@
+# --- Game data: never commit any of it -------------------------------------------------
+disc/
+iso/
+*.iso
+*.ISO
+*.bin
+*.BIN
+*.cue
+*.img
+*.IMG
+*.chd
+*.elf
+*.ELF
+*.irx
+*.IRX
+SLUS_*
+bios/
+*.mc2
+*.ps2
+
+# generated from your own executable by splat
+asm/
+assets/
+
+# --- Build outputs and local tools ---------------------------------------------------------
+build/
+.venv/
+__pycache__/
+*.pyc
+
+# downloaded compilers (tools/fetch_compilers.py)
+tools/compilers/

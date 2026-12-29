@@ -1,0 +1,31 @@
+# Hand-named functions of SLUS_201.74: address, name, # evidence (finding 004).
+# A name needs evidence: a string that names the function, or one that the library prints only
+# from that function (Sony's libraries print "Libcdvd bind err CdSearchFile" in sceCdSearchFile).
+# tools/gen_symbols.py turns this file into config/symbol_addrs.txt.
+
+# libgraph
+00101270 sceGsExecStoreImage      # "sceGsExecStoreImage: Enough data does not reach VIF1"
+
+# libcdvd
+0010FFC8 sceCdSearchFile          # "Libcdvd bind err CdSearchFile", "ee call cmd search %s"
+001104F0 sceCdReadChain           # "call CdReadChain cmd 0/1/2"
+001107D8 sceCdRead                # "call cdread cmd", "cdread end"
+001112D0 sceCdInit                # "Libcdvd bind err %d CD_Init %d", "Libcdvd Exit"
+001115B8 sceCdDiskReady           # "DiskReady 0", "Libcdvd bind err CdDiskReady"
+00111D90 sceCdReadClock           # "Libcdvd call Clock read 1/2"
+00112270 sceCdStRead              # "sceCdStRead call read size= %d mode= %d"
+001123E0 sceCdStPause             # "sceCdStPause call"
+00112430 sceCdStResume            # "sceCdStResume call"
+00112488 sceCdStStat              # "sceCdStStat call"
+
+# libpad
+0010E8A0 scePadPortOpen           # "libpad: pad port is already open [%d][%d]", "buffer addr is not 64 byte align"
+
+# libmc
+00112630 sceMcInit                # "bind error libmc", "libmc: too old release of mcserv.irx / mcman.irx"
+
+# C library (each passes its own name to the math error handler)
+00116130 acosf                    # "acosf"
+00116230 asinf                    # "asinf"
+00116330 fmodf                    # "fmodf"
+00116470 logf                     # "logf"

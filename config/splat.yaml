@@ -1,0 +1,44 @@
+name: rumble
+sha1: 877be26612f103fb7b9a42ec9329753c3f23921b
+options:
+  basename: SLUS_201.74
+  target_path: disc/SLUS_201.74
+  base_path: ..
+  platform: ps2
+  # The game was built with Metrowerks CodeWarrior ("MW MIPS C Compiler (2.4.1.01)", .comment).
+  # The Sony SDK libraries inside it were built by Sony with ee-gcc (finding 001).
+  compiler: MWCCPS2
+  asm_path: asm
+  src_path: src
+  build_path: build
+  # Nothing is decompiled yet: never let splat write C.
+  create_c_files: False
+  disassemble_all: True
+  matchings_path: nonmatchings
+  symbol_addrs_path:
+    - config/symbol_addrs.txt
+  ld_script_path: build/splat.ld
+  undefined_funcs_auto_path: build/undefined_funcs_auto.txt
+  undefined_syms_auto_path: build/undefined_syms_auto.txt
+  asset_path: assets
+  # set by crt0 (0x10005C: daddu $gp, $a0 with $a0 = 0x1F16F0)
+  gp_value: 0x001F16F0
+  string_encoding: ASCII
+  rodata_string_guesser_level: 2
+  data_string_guesser_level: 2
+
+# One PT_LOAD at file offset 0x100, vaddr 0x100000, filesz 0xEEF80, memsz 0x14B000.
+# Section headers are stripped; the boundaries below come from finding 001.
+segments:
+  - name: main
+    type: code
+    start: 0x100
+    vram: 0x00100000
+    bss_size: 0x5C080      # 0x1EEF80 .. 0x24B000 (crt0 clears up to 0x24B010; a 16-byte PT_LOAD sits at 0x24B000)
+    subsegments:
+      - [0x100, c, text]            # 0x100000 .. 0x1D7BB4 game code, MW runtime and Sony SDK
+      - [0xD7D00, bin, vutext]      # 0x1D7C00 DMA/VIF packets with VU microcode (MPG)
+      - [0xDBFD0, data, data]       # 0x1DBED0 .. 0x1E9700 data and rodata, not separated yet
+      - [0xE9800, sdata, sdata]     # 0x1E9700 = $gp - 0x7FF0, the lowest $gp-relative access (finding 004)
+      - { start: 0xEF080, type: bss, vram: 0x001EEF80, name: bss }
+  - [0xEF080]

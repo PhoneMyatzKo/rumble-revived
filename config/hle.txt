@@ -1,0 +1,19 @@
+# SDK functions replaced by native code (finding 007): the recompiler emits
+#   void F_<name>(void) { hle_<name>(); }
+# in place of the function's translation. The hle_ function (runtime/hle_*.c) reads its arguments
+# from the guest registers ($a0-$a3, $t0-$t3) and writes its result to $v0.
+# One name per line, as config/symbol_addrs.txt names it.
+
+# libkernl SIF (runtime/hle_sif.c)
+sceSifInitRpc
+sceSifBindRpc
+sceSifCallRpc
+sceSifCheckStatRpc
+sceSifRebootIop
+sceSifSyncIop
+sceSifLoadModule
+sceSifAddCmdHandler
+sceSifSendCmd
+
+# EA AUDIO.IRX mailbox (runtime/hle_audio.c)
+sceSifGetSreg
