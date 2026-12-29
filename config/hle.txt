@@ -17,3 +17,6 @@ sceSifSendCmd
 
 # EA AUDIO.IRX mailbox (runtime/hle_audio.c)
 sceSifGetSreg
+
+# libmpeg (runtime/hle_movie.c): movies are skipped until they play natively
+sceMpegIsEnd

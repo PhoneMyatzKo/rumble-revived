@@ -493,7 +493,7 @@ static int switch_bit(uint32_t *mask, int bit, int on)
     return was;
 }
 
-void kernel_guest_interrupt(uint32_t fn, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+static void interrupt_call(uint32_t fn, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
 {
     Registers saved;  /* an interrupt leaves the interrupted code's registers alone */
     save_registers(&saved);
@@ -506,12 +506,21 @@ void kernel_guest_interrupt(uint32_t fn, uint32_t a0, uint32_t a1, uint32_t a2, 
     kernel_interrupts++;
 }
 
+/* As the PS2's kernel does on the way out of an interrupt: a thread the interrupt readied that
+   outranks the interrupted one runs now (the CD callback thread, priority 0, over the main
+   thread's spin on the read it completes). */
+void kernel_guest_interrupt(uint32_t fn, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3)
+{
+    interrupt_call(fn, a0, a1, a2, a3);
+    reschedule();
+}
+
 static void run_handlers(HandlerEntry *table, uint32_t enabled, int cause)
 {
     if (!(enabled & (1u << cause))) return;
     for (int i = 0; i < MAX_HANDLERS; i++)
         if (table[i].used && table[i].cause == cause)
-            kernel_guest_interrupt(table[i].fn, (uint32_t)cause, table[i].arg, 0, 0);
+            interrupt_call(table[i].fn, (uint32_t)cause, table[i].arg, 0, 0);
 }
 
 void kernel_dmac_raise(int channel) { dmac_pending |= 1u << channel; }
@@ -584,7 +593,7 @@ static int deliver(void)
     for (int i = 0; i < MAX_ALARMS; i++)
         if (alarms[i].used && kernel_clock >= alarms[i].due) {
             alarms[i].used = 0;
-            kernel_guest_interrupt(alarms[i].fn, (uint32_t)(i + 1), alarms[i].ticks, alarms[i].arg, 0);
+            interrupt_call(alarms[i].fn, (uint32_t)(i + 1), alarms[i].ticks, alarms[i].arg, 0);
             any = 1;
         }
     return any;

@@ -8,6 +8,8 @@
    RR_AUTOPAD=1    press START and CROSS now and then
    RR_KLOG=1       thread switches
    RR_PEEK=a,b     guest words to show at the end */
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "rr.h"
@@ -27,6 +29,7 @@ static unsigned long io_reads, io_writes, syscalls, intc_polls;
 static uint32_t count;
 static uint32_t heap_end;
 static unsigned long max_fields = 3600;
+static volatile unsigned long watch_hits[0x100000 / 4];  /* entries by function since the last field, RR_TRACE only */
 
 #define MAX_IO 4000000ul
 #define MAX_LOG 60
@@ -108,6 +111,7 @@ static int trace_new;
 static unsigned long *first_field;  /* by (addr - 0x100000) / 4 */
 void rr_trace_enter(uint32_t addr)
 {
+    watch_hits[((addr - 0x100000u) / 4) & 0x3FFFF]++;
     if (trace_new) {
         if (!first_field) first_field = calloc(0x100000 / 4 * 2, sizeof *first_field);
         unsigned long *f = &first_field[((addr - 0x100000u) / 4) & 0x7FFFF];
@@ -153,6 +157,9 @@ void host_vblank(void)
         hle_pad_set_buttons(b);
     }
     hle_pad_vsync();
+#ifdef RR_TRACE
+    memset((void *)watch_hits, 0, sizeof watch_hits);
+#endif
     if (kernel_fields >= max_fields) {
         printf("STOP: %lu fields (RR_FIELDS)\n", kernel_fields);
         probe_stop();
@@ -375,6 +382,61 @@ void rr_syscall(void)
     }
 }
 
+/* A watchdog on a host thread: progress every 5 s of wall time; when no field has come for
+   15 s the game spins somewhere without kernel calls, so the hot spots are printed and the run
+   ends. Reads the probe's counters from another thread: rough, for diagnosis only. */
+static DWORD WINAPI watchdog(void *unused)
+{
+    (void)unused;
+    unsigned long last_fields = ~0ul;
+    int still = 0;
+    for (;;) {
+        Sleep(5000);
+        printf("  watch: field %lu, syscalls %lu, hardware reads %lu, INTC_STAT reads %lu\n", kernel_fields, syscalls,
+               io_reads, intc_polls);
+        still = kernel_fields == last_fields ? still + 1 : 0;
+        last_fields = kernel_fields;
+        if (still == 3) {
+            printf("STOP: no field for 15 s: a spin without kernel calls\n");
+            printf("  registers now: ra %08X sp %08X a0 %08X s0-s4 %08X %08X %08X %08X %08X\n", GW(31), GW(29), GW(4),
+                   GW(16), GW(17), GW(18), GW(19), GW(20));
+            for (int i = 0; i < 32; i += 4)
+                printf("  f%-2d %-14g %-14g %-14g %-14g\n", i, rr.fpr[i].f, rr.fpr[i + 1].f, rr.fpr[i + 2].f, rr.fpr[i + 3].f);
+            /* RR_WATCH_DUMP=1: the object at $s4 (and its pointers at +8, +160) as floats */
+            if (getenv("RR_WATCH_DUMP")) {
+                uint32_t bases[3] = {GW(20), rr_lw(GW(20) + 8), rr_lw(GW(20) + 160)};
+                for (int b = 0; b < 3; b++) {
+                    if (bases[b] < 0x100000u || bases[b] >= 0x02000000u) continue;
+                    printf("  object %08X:\n", bases[b]);
+                    for (uint32_t o = 0; o < 192; o += 16) {
+                        printf("   +%3u", o);
+                        for (int k = 0; k < 4; k++) {
+                            uint32_t w = rr_lw(bases[b] + o + 4 * k);
+                            float fv; memcpy(&fv, &w, 4);
+                            printf(" %08X(%g)", w, fv);
+                        }
+                        printf("\n");
+                    }
+                }
+            }
+            for (int i = 0; i < HOT && hot[i].n; i++)
+                if (hot[i].n >= 100) printf("  %8lu x %08X from ra %08X\n", hot[i].n, hot[i].what, hot[i].ra);
+#ifdef RR_TRACE
+            printf("functions entered most since the last field:\n");
+            for (int k = 0; k < 20; k++) {
+                unsigned long best = 0; int bi = -1;
+                for (int i = 0; i < 0x100000 / 4; i++) if (watch_hits[i] > best) best = watch_hits[i], bi = i;
+                if (bi < 0) break;
+                printf("  %08X x%lu\n", 0x100000u + bi * 4, best);
+                watch_hits[bi] = 0;
+            }
+#endif
+            fflush(stdout);
+            ExitProcess(3);
+        }
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2) { fprintf(stderr, "usage: boot_probe SLUS_201.74\n"); return 2; }
@@ -397,6 +459,7 @@ int main(int argc, char **argv)
     fclose(f);
     setvbuf(stdout, 0, _IONBF, 0);
     printf("boot: entry 00100008\n");
+    CreateThread(NULL, 0, watchdog, NULL, 0, NULL);
     kernel_run(F__start);
     hot_print();
     kernel_dump();

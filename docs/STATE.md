@@ -31,8 +31,27 @@ What is true now and what comes next. Details are in the findings named.
   jumps to the next VBLANK or alarm when the game only waits). RPC end functions run as
   interrupts. Needed because libcdvd's callback thread clears the read-busy flag (sceCdSync
   waited forever without it). The game now goes on past its first read to `\DATA\FEND\FE2.TRK`
-  and the EA logo movie `\DATA\OPENING\EAGAMES.FLM`. Not yet checked: a full run past that.
-  Probe: `RR_FIELDS=N` (default 3600), `RR_KLOG=1` (thread switches).
+  and the EA logo movie `\DATA\OPENING\EAGAMES.FLM`.
+  An interrupt that readies a thread of higher priority switches to it on its way out (the CD
+  callback thread, priority 0, over the main thread, priority 1, spinning on the read).
+  Probe: `RR_FIELDS=N` (default 3600), `RR_KLOG=1` (thread switches), a watchdog that stops a
+  run with no field for 15 s and prints the registers (`RR_WATCH_DUMP=1`: the object at $s4).
+
+- **Movies skipped (2026-12-29).** The game plays its .FLM movies with Sony's libmpeg on the
+  IPU; `hle_movie.c` answers `sceMpegIsEnd` with 1, so each movie ends at once. With that the
+  boot goes EA logo, `SPLASH1.LSC`, `INTRO.FLM`, then the front end `\DATA\FEND\FE.LSC`
+  (about 1,250 fields). Real playback later: EA's MPG2 chunks through libmpeg2, as Downhill
+  Revived's `port/hle/movie.c` (finding 055).
+
+## Current blocker
+
+- **VU0 micro mode.** In the front end the game spins forever in a particle loop
+  (`func_00172A30`, `L_00172EEC`): its emitter's matrix is garbage (rows of 0, 9.9e32,
+  FLT_MAX), because the game computes matrices with VU0 microprograms (`vcallms` from 72 call
+  sites, entries 0x000, 0x100, 0x160, 0x2C0, 0x318, ...) and `rr_vcallms` only logs. Needed:
+  VU0/VU1 memory in the probe (writes to 0x11000000-0x1100FFFF are dropped today), VIF0 DMA
+  (MPG uploads the microcode, UNPACK the data), and a VU0 micro interpreter: adapt Downhill
+  Revived's `port/runtime/vu0_interp.c` (GPL, 1,967 lines, with the timing model).
 
 ## Blocked
 
@@ -45,8 +64,8 @@ What is true now and what comes next. Details are in the findings named.
    RPC, set sreg), RPC bind and call, then the modules the game loads from `cdrom0:\MODULES\`:
    LOADFILE, libcdvd's RPCs reading the disc image, padman, mcserv, AUDIO.IRX's mailbox
    (finding 003). Model: Downhill Revived's `port/hle/`.
-2. **Threads.** First pass done (above). Next: run the probe past the EA movie, write finding
-   007, then the FLM movie decoder (IPU) or skip it.
+2. **VU0 micro mode** (the current blocker above), then run on into the menus; write finding
+   007 (HLE, kernel, movies skipped).
 3. **GS output.** VIF/GIF packets to a renderer; first a frame dump, then Downhill Revived's
    GS renderer.
 4. **Core build.** The recompiled C in a wasm32 module and wasm2c, as Downhill Revived does,
