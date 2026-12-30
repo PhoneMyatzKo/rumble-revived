@@ -25,7 +25,7 @@ def main():
     for o in glob.glob(os.path.join(obj, '*.o')):
         os.remove(o)
     srcs = sorted(glob.glob(os.path.join(B, 'recomp', '*.c'))) + \
-        [os.path.join(ROOT, 'runtime', f) for f in ('rr_runtime.c', 'hle_sif.c', 'hle_audio.c', 'hle_pad.c', 'hle_mc.c', 'hle_cdvd.c', 'hle_movie.c', 'kernel.c', 'boot_probe.c')]
+        [os.path.join(ROOT, 'runtime', f) for f in ('rr_runtime.c', 'hle_sif.c', 'hle_audio.c', 'hle_pad.c', 'hle_mc.c', 'hle_cdvd.c', 'hle_movie.c', 'kernel.c', 'vu.c', 'vif.c', 'boot_probe.c')]
     flags = ['-O1', '-Wall', '-Wno-unused-label', '-Wno-unused-variable', '-Wno-misleading-indentation',
              '-I' + os.path.join(ROOT, 'runtime'), '-I' + os.path.join(B, 'recomp')]
     if a.trace:

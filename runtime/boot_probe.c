@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include "rr.h"
 #include "kernel.h"
+#include "vu.h"
 
 void rr_init(void);
 extern void (*rr_fatal_hook)(const char *msg);
@@ -182,9 +183,13 @@ static unsigned long dma_starts[10];
 
 static int store_read(uint32_t a, uint64_t *v)
 {
+    if (a >= 0x10005000u && a < 0x10006000u) { *v = 0; return 1; }  /* VIF1 FIFO: no GS to read back */
     if (a >= 0x10000000u && a < 0x10010000u) {
         uint32_t i = (a - 0x10000000u) / 4;
         *v = ee_regs[i] | (i + 1 < 0x4000 ? (uint64_t)ee_regs[i + 1] << 32 : 0);
+        /* VIF1_STAT while the GS bus runs backwards (BUSDIR = 1, a local-to-host image transfer):
+           FDR and a full FIFO, so sceGsExecStoreImage reads its quadwords (zeros, no GS yet) */
+        if (a == 0x10003C00u && (gs_priv[0x1040 / 8] & 1)) *v |= 0x10800000u;
         return 1;
     }
     if (a == GS_CSR) { *v = (gs_priv[0x1000 / 8] & ~0x2008ull) | gs_csr_live; return 1; }
@@ -204,6 +209,7 @@ static void store_write(uint32_t a, uint64_t v, int size)
         if (size >= 8 && i + 1 < 0x4000) ee_regs[i + 1] = (uint32_t)(v >> 32);
         for (int c = 0; c < 10; c++)
             if (a == chcr[c] && (v & 0x100)) {
+                if (c <= 1) vif_dma(c, &ee_regs[i]);  /* VIF0/VIF1: the transfer runs now (vif.c) */
                 ee_regs[i] &= ~0x100u;
                 ee_regs[(D_STAT - 0x10000000u) / 4] |= 1u << c;
                 kernel_dmac_raise(c);
@@ -259,8 +265,7 @@ void rr_di(void) {}
 
 void rr_vcallms(uint32_t addr)
 {
-    static unsigned long n;
-    if (n++ < 20) printf("  vcallms %04X\n", addr);
+    vu_run(0, addr);  /* the EE waits for VU0 at its next COP2 use; here VU0 finishes at once */
 }
 
 static const char *syscall_name(int n)
@@ -463,6 +468,8 @@ int main(int argc, char **argv)
     kernel_run(F__start);
     hot_print();
     kernel_dump();
+    vu_stats();
+    vif_stats();
 #ifdef RR_TRACE
     trace_print();
 #endif

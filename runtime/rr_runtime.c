@@ -7,6 +7,10 @@
 rr_ctx rr;
 uint8_t *rr_ram;
 static uint8_t rr_scratchpad[16 * 1024];
+/* VU memories as the EE sees them (0x11000000-0x1100FFFF): VU0 micro 4 KB at 0x0000 and data
+   4 KB at 0x4000 (each mirrored over its 16 KB window), VU1 micro 16 KB at 0x8000 and data
+   16 KB at 0xC000. runtime/vu.c and runtime/vif.c use the same bytes (rr_vu_mem). */
+uint8_t rr_vu_mem[0x10000];
 
 struct rr_func { uint32_t addr; void (*fn)(void); };
 extern const struct rr_func rr_funcs[];
@@ -27,6 +31,10 @@ uint8_t *rr_ptr_slow(uint32_t a)
 {
     if (a >= 0x70000000u && a < 0x70004000u)
         return rr_scratchpad + (a - 0x70000000u);
+    if (a >= 0x11000000u && a < 0x11010000u) {
+        uint32_t o = a - 0x11000000u;
+        return rr_vu_mem + (o < 0x8000u ? (o & 0x4000u) | (o & 0xFFFu) : o);
+    }
     /* kseg0/kseg1 and the uncached (0x2xxxxxxx) / accelerated (0x3xxxxxxx) views of RAM */
     uint32_t phys = a >= 0x80000000u ? a & 0x1fffffffu
                   : (a >= 0x20000000u && a < 0x40000000u) ? a & 0x0fffffffu : a;

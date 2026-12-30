@@ -58,6 +58,7 @@ void rr_trace_enter(uint32_t addr);
 
 /* ---- memory ---- */
 extern uint8_t *rr_ram;            /* 32 MB */
+extern uint8_t rr_vu_mem[0x10000];   /* VU0/VU1 micro and data memory (rr_runtime.c) */
 uint8_t *rr_ptr_slow(uint32_t a);  /* mirrors and the scratchpad; NULL for MMIO */
 uint64_t rr_io_read(uint32_t a, int size);
 void rr_io_write(uint32_t a, uint64_t v, int size);

@@ -43,15 +43,15 @@ What is true now and what comes next. Details are in the findings named.
   (about 1,250 fields). Real playback later: EA's MPG2 chunks through libmpeg2, as Downhill
   Revived's `port/hle/movie.c` (finding 055).
 
+- **VU micro mode and the VIFs (2026-12-30; finding 008).** VU memory, a VU micro interpreter
+  (`runtime/vu.c`), VIF0/VIF1 DMA and VIF codes (`runtime/vif.c`), `vcallms` runs VU0. The
+  front-end freeze is gone; the game loads `GLBLDATA.PS2` and a track (`LOCSE\SE1.TRK`) and is
+  **racing** (phase 4) from about field 1,500; 9,000 fields run with no hang. Open: a VIF1
+  stream desync in one ref tag (finding 008, Surprises); VU1 is loaded but not run.
+
 ## Current blocker
 
-- **VU0 micro mode.** In the front end the game spins forever in a particle loop
-  (`func_00172A30`, `L_00172EEC`): its emitter's matrix is garbage (rows of 0, 9.9e32,
-  FLT_MAX), because the game computes matrices with VU0 microprograms (`vcallms` from 72 call
-  sites, entries 0x000, 0x100, 0x160, 0x2C0, 0x318, ...) and `rr_vcallms` only logs. Needed:
-  VU0/VU1 memory in the probe (writes to 0x11000000-0x1100FFFF are dropped today), VIF0 DMA
-  (MPG uploads the microcode, UNPACK the data), and a VU0 micro interpreter: adapt Downhill
-  Revived's `port/runtime/vu0_interp.c` (GPL, 1,967 lines, with the timing model).
+- None in the game logic so far. Next is the picture: VU1 and the GS (below).
 
 ## Blocked
 
@@ -64,8 +64,8 @@ What is true now and what comes next. Details are in the findings named.
    RPC, set sreg), RPC bind and call, then the modules the game loads from `cdrom0:\MODULES\`:
    LOADFILE, libcdvd's RPCs reading the disc image, padman, mcserv, AUDIO.IRX's mailbox
    (finding 003). Model: Downhill Revived's `port/hle/`.
-2. **VU0 micro mode** (the current blocker above), then run on into the menus; write finding
-   007 (HLE, kernel, movies skipped).
+2. **VU1 and a GS packet sink**: run VU1 on VIF1's MSCAL, collect XGKICK / DIRECT / GIF
+   packets, dump a first frame. Write finding 007 (HLE, kernel, movies skipped).
 3. **GS output.** VIF/GIF packets to a renderer; first a frame dump, then Downhill Revived's
    GS renderer.
 4. **Core build.** The recompiled C in a wasm32 module and wasm2c, as Downhill Revived does,
